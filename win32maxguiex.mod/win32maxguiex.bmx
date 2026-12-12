@@ -77,6 +77,7 @@ Type TWindowsGUIDriver Extends TMaxGUIDriver
 		DestroyWindow( _hwndTooltips );_hwndTooltips = 0
 		UnhookWindowsHookEx MouseMessageHook
 		UnhookWindowsHookEx KBMessageHook
+		OleUninitialize
 	EndMethod
 
 	Method UserName$()
@@ -644,7 +645,7 @@ Type TWindowsGUIDriver Extends TMaxGUIDriver
 			_dc.SethbrBackground(COLOR_BTNSHADOW)
 			'_dc.lpszMenuName=Null
 			Local n:Short Ptr = _dname.ToWString()
-			_dc.SetlpszClassName(_dname.ToWString())
+			_dc.SetlpszClassName(n)
 			_dc.SetcbWndExtra(DLGWINDOWEXTRA)
 			ClassAtom2=RegisterClassW(_dc.classPtr)
 			MemFree(n)
@@ -792,7 +793,9 @@ Type TWindowsFont Extends TGuiFont
 
 		Local cfweight = FW_NORMAL
 		Local cfsize = -LogicalUnitsFromSize( _size )
-
+		
+		Local namebuf:Byte Ptr = _name.ToWString()
+		
 		If _style & FONT_BOLD cfweight=FW_BOLD
 		handle = CreateFontW( cfsize, 0,0,0,cfweight,..
 			(_style & FONT_ITALIC) ,..
@@ -803,7 +806,7 @@ Type TWindowsFont Extends TGuiFont
 			CLIP_DEFAULT_PRECIS,..
 			CLEARTYPE_QUALITY|ANTIALIASED_QUALITY,..
 			DEFAULT_PITCH|FF_DONTCARE,..
-			_name.toWString())
+			namebuf)
 
 		'Now lets test to see whether the right font was found
 
@@ -821,7 +824,7 @@ Type TWindowsFont Extends TGuiFont
 							CLIP_DEFAULT_PRECIS,..
 							CLEARTYPE_QUALITY|ANTIALIASED_QUALITY,..
 							DEFAULT_PITCH|FF_DONTCARE,..
-							_name.toWString())
+							namebuf)
 
 			Local strSymbolName:String = NameFromHandle(tmpSymbolHandle)
 
@@ -836,7 +839,9 @@ Type TWindowsFont Extends TGuiFont
 			EndIf
 
 		EndIf
-
+		
+		MemFree namebuf
+		
 		size=_size
 		style=_style
 
