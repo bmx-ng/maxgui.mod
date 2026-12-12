@@ -499,10 +499,36 @@ struct HTMLView{
 
 	~HTMLView(){
 		if (current) SysFreeString(current);
-		inPlaceObject->Release();
-		iBrowser->Release();
-		oleObject->Close(OLECLOSE_NOSAVE);
-		oleObject->Release();
+
+		if (iConnectionPoint && dwCookie) {
+			iConnectionPoint->Unadvise(dwCookie);
+			dwCookie = 0;
+		}
+		if (iConnectionPoint) {
+			iConnectionPoint->Release();
+			iConnectionPoint = nullptr;
+		}
+		if (iConnection) {
+			iConnection->Release();
+			iConnection = nullptr;
+		}
+		if (iTarget) {
+			iTarget->Release();
+			iTarget = nullptr;
+		}
+
+		if (inPlaceObject) inPlaceObject->Release();
+		if (iBrowser) iBrowser->Release();
+
+		if (oleObject) {
+			oleObject->Close(OLECLOSE_NOSAVE);
+			oleObject->Release();
+		}
+
+		if (hwnd) {
+			DestroyWindow(hwnd);
+			hwnd = nullptr;
+		}
 	}
 
 	void setcurrenturl(VARIANT *url)
@@ -523,10 +549,14 @@ struct HTMLView{
 
 	void go( const wchar_t *url ){
 		BSTR bstr=SysAllocString(url);
-		VARIANT flags={VT_INT};
+		VARIANT flags;
+		VariantInit(&flags);
+		flags.vt = VT_I4;
+		flags.lVal = 0;
 		navcount=1;
 		loading=1;
-		iBrowser->Navigate( bstr,&flags,0,0,0 );
+		iBrowser->Navigate(bstr, &flags, 0, 0, 0);
+		VariantClear(&flags);
 		SysFreeString(bstr);
 	}
 
@@ -567,25 +597,34 @@ struct HTMLView{
 		return 0;
 	}
 
-	void run( const wchar_t *script )
+	void run(const wchar_t *script)
 	{
-		IDispatch		*disp;
+		IDispatch		*disp = nullptr;
 		BSTR			bstr;
-		IHTMLDocument2	*doc;
-		IHTMLWindow2	*win;
+		IHTMLDocument2	*doc = nullptr;
+		IHTMLWindow2	*win = nullptr;
 		HRESULT			res;
 		VARIANT			result;
 		
-//		bstr=SysAllocStringLen((OLECHAR*)script->buf,scripturl->length);
-		bstr=SysAllocString(script);//(OLECHAR*)script->buf,scripturl->length);
-	
-		res=iBrowser->get_Document(&disp);
-		if (res==S_OK)
+		bstr = SysAllocString(script);
+		if (!bstr) return;
+
+		res = iBrowser->get_Document(&disp);
+		if (res == S_OK && disp)
 		{
-			res=disp->QueryInterface(IID_IHTMLDocument2,(void**)&doc);
-			res=doc->get_parentWindow(&win);
-			result.vt=VT_EMPTY;
-			res=win->execScript(bstr,0,&result);
+			res = disp->QueryInterface(IID_IHTMLDocument2, (void**)&doc);
+			if (res == S_OK && doc)
+			{
+				res = doc->get_parentWindow(&win);
+				if (res == S_OK && win)
+				{
+					result.vt = VT_EMPTY;
+					res = win->execScript(bstr, 0, &result);
+					win->Release();
+				}
+				doc->Release();
+			}
+			disp->Release();
 		}
 		SysFreeString(bstr);
 	}
