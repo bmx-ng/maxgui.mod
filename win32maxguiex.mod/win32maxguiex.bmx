@@ -3137,6 +3137,9 @@ Type TWindowsTabber Extends TWindowsGadget
 
 	Method WndProc:LParam(hwnd:Byte Ptr,msg:UInt,wp:WParam,lp:LParam)
 		Select msg
+			Case WM_GETDLGCODE
+				Return 2 'DLGC_WANTTAB
+			
 			Case WM_ERASEBKGND
 				Select hwnd
 					Case _hwndclient
